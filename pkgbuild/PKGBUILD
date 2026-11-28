@@ -6,7 +6,7 @@ arch=('x86_64' 'aarch64')
 url='https://github.com/EskimoDirka/lumen'
 license=('MIT')
 # msigd from the EskimoDirka fork (msigd-mpg491c-git) provides the USB side.
-depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'msigd' 'ddcutil')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'msigd' 'ddcutil' 'util-linux')
 makedepends=('gcc' 'make')
 source=()
 sha256sums=()
