@@ -142,6 +142,14 @@ private slots:
         QVERIFY(idle.wait());
         QCOMPARE(monitor.state(), QString("unplugged"));
 
+        // What msigd actually prints with the monitor's USB cable pulled out.
+        runner.reply = [](const QString &, const QStringList &) {
+            RunResult r; r.exitCode = 1; r.err = "msigd: No msigd target monitors found\n\nTry 'msigd --help'\n"; return r;
+        };
+        monitor.refresh();
+        QVERIFY(idle.wait(5000));
+        QCOMPARE(monitor.state(), QString("unplugged"));
+
         // The device is on the bus, so msigd failing to open it is permissions.
         QDir(sysfs.path()).mkpath("5-1.3");
         write(sysfs.filePath("5-1.3/idVendor"), "1462\n");

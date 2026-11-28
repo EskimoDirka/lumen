@@ -164,9 +164,11 @@ QString Monitor::classify(const RunResult &result) const {
         return "missing";
     if (result.exitCode == 0)
         return "online";
-    // msigd says "No usb device found" both when the monitor's USB cable is
-    // out and when the device is there but can't be opened.
-    if (result.err.contains("No usb device found") || result.out.contains("No usb device found"))
+    // msigd says "No msigd target monitors found" when the monitor's USB
+    // device is gone (cable out), and "No usb device found" when it's there
+    // but can't be opened. sysfs settles which, whatever the wording.
+    const QString said = result.err + result.out;
+    if (said.contains("No msigd target monitors found") || said.contains("No usb device found"))
         return usbPresent() ? "permission" : "unplugged";
     return "error";
 }
