@@ -60,5 +60,6 @@ int main(int argc, char *argv[]) {
         return 1;
 
     monitor.refresh();
+    monitor.watchUsb();
     return app.exec();
 }

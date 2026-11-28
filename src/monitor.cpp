@@ -138,6 +138,25 @@ Monitor::Monitor(Runner *runner, QObject *parent, const QString &sysfsUsb, const
     });
 }
 
+void Monitor::watchUsb(int intervalMs) {
+    m_usbWasPresent = usbPresent();
+    m_usbWatch.setInterval(intervalMs);
+    connect(&m_usbWatch, &QTimer::timeout, this, [this] {
+        const bool present = usbPresent();
+        if (present == m_usbWasPresent)
+            return;
+        m_usbWasPresent = present;
+        if (present) {
+            // udev applies the access rule just after the device appears, so
+            // give it a moment before msigd tries to open it.
+            QTimer::singleShot(1000, this, &Monitor::refresh);
+        } else if (m_state == "online" || m_state == "error") {
+            setState("unplugged");
+        }
+    });
+    m_usbWatch.start();
+}
+
 bool Monitor::usbPresent() const {
     const QDir dir(m_sysfsUsb);
     for (const QString &entry : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {

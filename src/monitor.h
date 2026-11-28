@@ -67,6 +67,11 @@ public:
     static QVariantMap parseDdc(const QString &out);
     bool usbPresent() const;
 
+    // Watch sysfs for the monitor's USB device while the window is open:
+    // read the monitor once it appears, and say so when it goes. The CLI
+    // doesn't call this; it reads once and exits.
+    void watchUsb(int intervalMs = 2000);
+
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void set(const QString &key, const QString &value);
     Q_INVOKABLE void undo();
@@ -114,4 +119,6 @@ private:
     QTimer m_reread;
     QStringList m_rereadKeys;
     QList<Change> m_undo, m_redo;
+    QTimer m_usbWatch;
+    bool m_usbWasPresent = false;
 };

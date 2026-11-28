@@ -159,6 +159,37 @@ private slots:
         QCOMPARE(monitor.state(), QString("permission"));
     }
 
+    void reconnectsWhenTheCableComesBack()
+    {
+        QTemporaryDir sysfs;
+        FakeRunner runner;
+        FakeMonitor fake;
+        bool plugged = false;
+        runner.reply = [&](const QString &program, const QStringList &args) {
+            if (program == "msigd" && !plugged) {
+                RunResult r; r.exitCode = 1; r.err = "msigd: No msigd target monitors found\n"; return r;
+            }
+            return fake(program, args);
+        };
+        Monitor monitor(&runner, nullptr, sysfs.path(), "msigd", "ddcutil", "");
+        QSignalSpy idle(&monitor, &Monitor::idle);
+        monitor.refresh();
+        QVERIFY(idle.wait());
+        QCOMPARE(monitor.state(), QString("unplugged"));
+        monitor.watchUsb(50);
+
+        // The cable goes in: the device shows up in sysfs and msigd answers.
+        plugged = true;
+        QDir(sysfs.path()).mkpath("5-1.3");
+        write(sysfs.filePath("5-1.3/idVendor"), "1462\n");
+        write(sysfs.filePath("5-1.3/idProduct"), "3fa4\n");
+        QTRY_COMPARE_WITH_TIMEOUT(monitor.state(), QString("online"), 5000);
+
+        // And out again.
+        QDir(sysfs.filePath("5-1.3")).removeRecursively();
+        QTRY_COMPARE_WITH_TIMEOUT(monitor.state(), QString("unplugged"), 2000);
+    }
+
     void writesThroughMsigdAndReadsBack()
     {
         FakeRunner runner;
