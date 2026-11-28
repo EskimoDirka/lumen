@@ -49,7 +49,7 @@ ApplicationWindow {
         onActivated: monitor.set("pixel_shift", win.pixelShifts[(win.pixelShifts.indexOf(win.v.pixel_shift) + 1) % 3])
     }
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: monitor.undo() }
-    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; context: Qt.ApplicationShortcut; onActivated: monitor.redo() }
+    Shortcut { sequences: [StandardKey.Redo]; context: Qt.ApplicationShortcut; onActivated: monitor.redo() }
 
     Connections {
         target: monitor
@@ -262,18 +262,6 @@ ApplicationWindow {
                             }
                         }
 
-                        Label { text: qsTr("Colour"); font.pixelSize: 14; Layout.preferredWidth: 96 }
-                        ComboBox {
-                            id: preset
-                            Layout.columnSpan: 2
-                            Layout.fillWidth: true
-                            focusPolicy: Qt.NoFocus
-                            Material.roundedScale: theme.radius
-                            readonly property var keys: ["srgb", "5000k", "6500k", "7500k", "8200k", "9300k", "11500k", "user"]
-                            model: ["sRGB", "5000 K", "6500 K", "7500 K", "8200 K", "9300 K", "11500 K", qsTr("User")]
-                            currentIndex: keys.indexOf(win.v.color_preset)
-                            onActivated: (index) => monitor.set("color_preset", keys[index])
-                        }
                     }
                 }
 

@@ -48,7 +48,10 @@ const QList<Monitor::Setting> &Monitor::settings() {
         {"frequency", {}, false, false},
         {"brightness", {}, true, true},
         {"contrast", {}, true, true},
-        {"color_preset", presetNames(), true, true},
+        // Read-only: on the 491CQP, colour preset writes over DDC/CI don't
+        // round-trip (5000K reads back as 7500K, sRGB as 0x4d); only 6500K
+        // does. The OSD's colour temperature is likely msigd's color_preset.
+        {"color_preset", presetNames(), false, true},
     };
     return list;
 }

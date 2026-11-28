@@ -202,20 +202,11 @@ private slots:
         QVERIFY(runner.calls.isEmpty());
     }
 
-    void colourPresetGoesOverDdc()
+    void colourPresetIsReadOnly()
     {
-        FakeRunner runner;
-        FakeMonitor fake;
-        runner.reply = std::ref(fake);
-        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
-        QSignalSpy idle(&monitor, &Monitor::idle);
-        monitor.refresh();
-        QVERIFY(idle.wait());
-
-        runner.calls.clear();
-        monitor.set("color_preset", "srgb");
-        QVERIFY(idle.wait());
-        QCOMPARE(runner.calls[0], (QStringList{"ddcutil", "--model", Monitor::DdcModel, "setvcp", "14", "0x1"}));
+        // Its DDC/CI writes don't round-trip on the 491CQP.
+        QVERIFY(!Monitor::validate("color_preset", "srgb").isEmpty());
+        QCOMPARE(Monitor::parseDdc(DdcStatus).value("color_preset").toString(), QString("6500k"));
     }
 
     void undoAndRedo()

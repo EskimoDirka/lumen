@@ -16,10 +16,10 @@ on success and 1 with the error on stderr, and prints JSON with `--json`.
   `pixel_shift slow|normal|fast`, `static_screen_detection on|off`,
   `multi_logo_detection on|off`, `taskbar_detection on|off`,
   `boundary_detection on|off`, `protect_notice auto|usage_24h`,
-  `brightness 0-100`, `contrast 0-100`,
-  `color_preset srgb|5000k|6500k|7500k|8200k|9300k|11500k|user`.
+  `brightness 0-100`, `contrast 0-100`.
 
-`game_mode`, `pro_mode`, `input`, `kvm` and `frequency` are read-only.
+`game_mode`, `pro_mode`, `input`, `kvm`, `frequency` and `color_preset` are
+read-only (colour preset writes over DDC/CI don't round-trip on this model).
 
 Don't send msigd write commands for anything else by hand: the monitor's
 firmware doesn't reject bad commands, and the `00;4x` codes are probably

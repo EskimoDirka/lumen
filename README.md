@@ -12,7 +12,7 @@ An unofficial, open-source companion. Not made by or affiliated with MSI.
 
 - **OLED Care**: Pixel Shift (slow, normal, fast), Static Screen, Multi-Logo,
   Taskbar and Boundary Detection, and when the Panel Protect reminder appears.
-- **Picture**: brightness, contrast and colour preset.
+- **Picture**: brightness and contrast.
 - **Status**: game mode, pro mode, input, KVM and refresh rate, read-only.
 - **Bar widget**: brightness on the Omarchy bar, with the OLED Care state in
   the tooltip. Click it to open lumen.
@@ -29,8 +29,9 @@ firmware doesn't reject bad commands, so guessing isn't safe.
   with MPG 491CQP support (OLED Care codes, an allowlist of verified writes,
   and an udev rule that works on Arch). It needs the monitor's **USB upstream
   cable** connected to the PC.
-- **DDC/CI** over the display cable, through `ddcutil`, for brightness,
-  contrast and colour preset.
+- **DDC/CI** over the display cable, through `ddcutil`, for brightness
+  and contrast. It can read the colour preset too, but writes to it don't
+  stick reliably on this monitor, so lumen leaves it alone.
 
 ## Install
 
@@ -73,7 +74,6 @@ lumen set pixel_shift slow|normal|fast
 lumen set static_screen_detection|multi_logo_detection|taskbar_detection|boundary_detection on|off
 lumen set protect_notice auto|usage_24h
 lumen set brightness|contrast 0-100
-lumen set color_preset srgb|5000k|6500k|7500k|8200k|9300k|11500k|user
 lumen skill install
 ```
 

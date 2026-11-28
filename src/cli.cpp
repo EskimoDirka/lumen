@@ -31,9 +31,9 @@ Settings lumen can change:
   boundary_detection         off, on
   protect_notice             auto, usage_24h
   brightness, contrast       0-100
-  color_preset               srgb, 5000k, 6500k, 7500k, 8200k, 9300k, 11500k, user
 
-game_mode, pro_mode, input, kvm and frequency are shown but read-only.
+game_mode, pro_mode, input, kvm, frequency and color_preset are shown but
+read-only.
 
   lumen skill install                 install the agent skill
 
