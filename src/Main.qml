@@ -51,6 +51,23 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: monitor.undo() }
     Shortcut { sequences: [StandardKey.Redo]; context: Qt.ApplicationShortcut; onActivated: monitor.redo() }
 
+    Dialog {
+        id: inputDialog
+        property string target
+        property string label
+        anchors.centerIn: parent
+        width: 360
+        modal: true
+        title: qsTr("Switch to %1?").arg(label)
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Label {
+            width: inputDialog.availableWidth
+            wrapMode: Text.WordWrap
+            text: qsTr("KVM is on Auto, so the monitor's USB goes to the device on %1 and lumen can't switch back from here. Use the monitor's joystick to come back, or set KVM to Upstream first.").arg(inputDialog.label)
+        }
+        onAccepted: monitor.set("input", target)
+    }
+
     Connections {
         target: monitor
         function onFailed(message) { toast.show(message) }
@@ -305,6 +322,60 @@ ApplicationWindow {
 
                 Label {
                     visible: win.online
+                    text: qsTr("Inputs")
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: theme.accent
+                    Layout.leftMargin: 20
+                }
+                Panel {
+                    visible: win.online
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 8
+
+                        Label { text: qsTr("Input"); font.pixelSize: 14 }
+                        SegmentedChoice {
+                            Layout.fillWidth: true
+                            readonly property var keys: ["hdmi1", "hdmi2", "dp", "usbc"]
+                            options: ["HDMI 1", "HDMI 2", "DP", "USB-C"]
+                            current: keys.indexOf(win.v.input)
+                            onChosen: (index) => {
+                                if (keys[index] === win.v.input)
+                                    return
+                                // On Auto, the monitor's USB follows the picture
+                                // away from this PC; ask first.
+                                if (win.v.kvm === "upstream") {
+                                    monitor.set("input", keys[index])
+                                } else {
+                                    inputDialog.target = keys[index]
+                                    inputDialog.label = options[index]
+                                    inputDialog.open()
+                                }
+                            }
+                        }
+
+                        Label { text: qsTr("KVM"); font.pixelSize: 14; Layout.topMargin: 8 }
+                        Label {
+                            text: qsTr("Where the monitor's USB ports go. On Upstream they stay with this PC, so lumen can switch inputs both ways. On Auto they follow the picture to the other device.")
+                            color: "#9a9aa2"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                        }
+                        SegmentedChoice {
+                            Layout.fillWidth: true
+                            readonly property var keys: ["auto", "upstream"]
+                            options: [qsTr("Auto"), qsTr("Upstream")]
+                            current: keys.indexOf(win.v.kvm)
+                            onChosen: (index) => monitor.set("kvm", keys[index])
+                        }
+                    }
+                }
+
+                Label {
+                    visible: win.online
                     text: qsTr("Status")
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
@@ -325,8 +396,6 @@ ApplicationWindow {
                         Repeater {
                             model: [
                                 [qsTr("Pro mode"), win.pretty(win.v.pro_mode)],
-                                [qsTr("Input"), String(win.v.input || "–").toUpperCase()],
-                                [qsTr("KVM"), win.pretty(win.v.kvm)],
                                 [qsTr("Refresh rate"), win.v.frequency ? qsTr("%1 Hz").arg(Number(win.v.frequency).toLocaleString(Qt.locale(), 'f', 0)) : "–"]
                             ]
                             delegate: RowLayout {

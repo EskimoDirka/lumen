@@ -4,7 +4,7 @@ OLED Care and picture settings for the **MSI MPG 491CQP** QD-OLED monitor on
 Linux, for [Omarchy](https://omarchy.org). MSI's own Gaming Intelligence
 software is Windows-only; lumen covers the OLED Care part of it.
 
-<img src="docs/screenshot.png" alt="lumen showing OLED Care, picture and status settings" width="420">
+<img src="docs/screenshot.png" alt="lumen showing OLED Care, picture, input and status settings" width="420">
 
 An unofficial, open-source companion. Not made by or affiliated with MSI.
 
@@ -13,7 +13,10 @@ An unofficial, open-source companion. Not made by or affiliated with MSI.
 - **OLED Care**: Pixel Shift (slow, normal, fast), Static Screen, Multi-Logo,
   Taskbar and Boundary Detection, and when the Panel Protect reminder appears.
 - **Picture**: brightness, contrast, game mode and colour temperature.
-- **Status**: pro mode, input, KVM and refresh rate, read-only.
+- **Inputs**: switch input (HDMI 1, HDMI 2, DP, USB-C) and set KVM (Auto or
+  Upstream). On Auto the monitor's USB follows the picture, so lumen asks
+  before switching away, since it can't switch back from there.
+- **Status**: pro mode and refresh rate, read-only.
 - **Bar widget**: brightness on the Omarchy bar, with the OLED Care state in
   the tooltip. Click it to open lumen.
 - **Command line** for scripts and agents: `lumen status --json`,
@@ -77,6 +80,8 @@ lumen set protect_notice auto|usage_24h
 lumen set brightness|contrast 0-100
 lumen set game_mode user|fps|racing|rts|rpg|premium_color
 lumen set color_preset cool|normal|warm|custom
+lumen set input hdmi1|hdmi2|dp|usbc
+lumen set kvm auto|upstream
 lumen skill install
 ```
 

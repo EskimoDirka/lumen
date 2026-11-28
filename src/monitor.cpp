@@ -30,8 +30,10 @@ const QList<Monitor::Setting> &Monitor::settings() {
         // doesn't round-trip on the 491CQP, so lumen doesn't read or write it.)
         {"color_preset", {"cool", "normal", "warm", "custom"}, true, false},
         {"pro_mode", {}, false, false},
-        {"input", {}, false, false},
-        {"kvm", {}, false, false},
+        {"input", {"hdmi1", "hdmi2", "dp", "usbc"}, true, false},
+        // type_c hands the monitor's USB to the USB-C device for good, so
+        // this PC would lose control; it wasn't tested and isn't offered.
+        {"kvm", {"auto", "upstream"}, true, false},
         {"frequency", {}, false, false},
         {"brightness", {}, true, true},
         {"contrast", {}, true, true},
@@ -300,7 +302,9 @@ void Monitor::apply(const QString &key, const QString &value, bool record) {
                  }
                  if (!m_rereadKeys.contains(key))
                      m_rereadKeys << key;
-                 m_reread.start();
+                 // After an input change the monitor doesn't answer over USB
+                 // for a few seconds.
+                 m_reread.start(key == "input" ? 5000 : 1500);
              }));
 }
 

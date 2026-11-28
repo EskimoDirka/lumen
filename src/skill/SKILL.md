@@ -20,7 +20,13 @@ on success and 1 with the error on stderr, and prints JSON with `--json`.
   `game_mode user|fps|racing|rts|rpg|premium_color` (each mode brings its own
   brightness), `color_preset cool|normal|warm|custom` (colour temperature).
 
-`pro_mode`, `input`, `kvm` and `frequency` are read-only.
+  `input hdmi1|hdmi2|dp|usbc`, `kvm auto|upstream`.
+
+With `kvm` on `auto`, switching `input` hands the monitor's USB (lumen's
+channel included) to the device on that input: lumen can't switch back, and
+`set` reports failure because the read-back can't reach the monitor. Ask the
+user before switching input on auto. `pro_mode` and `frequency` are
+read-only; never set `kvm` to `type_c`.
 
 Don't send msigd write commands for anything else by hand: the monitor's
 firmware doesn't reject bad commands, and the `00;4x` codes are probably

@@ -33,8 +33,11 @@ Settings lumen can change:
   brightness, contrast       0-100
   game_mode                  user, fps, racing, rts, rpg, premium_color
   color_preset               cool, normal, warm, custom (colour temperature)
+  input                      hdmi1, hdmi2, dp, usbc
+  kvm                        auto, upstream
 
-pro_mode, input, kvm and frequency are shown but read-only.
+With kvm on auto, switching input hands the monitor's USB to the device on
+that input, so lumen can't switch back. pro_mode and frequency are read-only.
 
   lumen skill install                 install the agent skill
 

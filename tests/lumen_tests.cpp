@@ -235,7 +235,7 @@ private slots:
         runner.reply = std::ref(fake);
         Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy failed(&monitor, &Monitor::failed);
-        monitor.set("input", "hdmi1");
+        monitor.set("pro_mode", "srgb");
         monitor.set("pixel_shift", "off");
         QCOMPARE(failed.size(), 2);
         QVERIFY(runner.calls.isEmpty());
@@ -258,7 +258,9 @@ private slots:
         QCOMPARE(runner.calls[0], (QStringList{"msigd", "--color_preset", "warm"}));
         QVERIFY(!Monitor::validate("color_preset", "6500k").isEmpty());
         QVERIFY(Monitor::validate("game_mode", "fps").isEmpty());
-        QVERIFY(!Monitor::validate("input", "hdmi1").isEmpty());
+        QVERIFY(Monitor::validate("input", "usbc").isEmpty());
+        QVERIFY(Monitor::validate("kvm", "upstream").isEmpty());
+        // Handing the USB to the USB-C device would cut lumen off.
         QVERIFY(!Monitor::validate("kvm", "type_c").isEmpty());
     }
 
