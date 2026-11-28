@@ -1,0 +1,293 @@
+#include "monitor.h"
+
+#include <QDir>
+#include <QFile>
+#include <QRegularExpression>
+
+namespace {
+
+// DDC/CI colour presets (VCP 0x14) the monitor lists, by lumen's name.
+const QList<QPair<QString, int>> &colorPresets() {
+    static const QList<QPair<QString, int>> presets = {
+        {"srgb", 0x01}, {"5000k", 0x04}, {"6500k", 0x05}, {"7500k", 0x06},
+        {"8200k", 0x07}, {"9300k", 0x08}, {"11500k", 0x0a}, {"user", 0x0b},
+    };
+    return presets;
+}
+
+QStringList presetNames() {
+    QStringList names;
+    for (const auto &p : colorPresets())
+        names << p.first;
+    return names;
+}
+
+const QHash<QString, QString> &ddcCodes() {
+    static const QHash<QString, QString> codes = {
+        {"brightness", "10"}, {"contrast", "12"}, {"color_preset", "14"},
+    };
+    return codes;
+}
+
+} // namespace
+
+const QList<Monitor::Setting> &Monitor::settings() {
+    // The writable msigd settings are exactly the ones msigd's
+    // write_verified() lets through for the 491CQP; msigd refuses the rest.
+    static const QList<Setting> list = {
+        {"pixel_shift", {"slow", "normal", "fast"}, true, false},
+        {"static_screen_detection", {"off", "on"}, true, false},
+        {"multi_logo_detection", {"off", "on"}, true, false},
+        {"taskbar_detection", {"off", "on"}, true, false},
+        {"boundary_detection", {"off", "on"}, true, false},
+        {"protect_notice", {"auto", "usage_24h"}, true, false},
+        {"game_mode", {}, false, false},
+        {"pro_mode", {}, false, false},
+        {"input", {}, false, false},
+        {"kvm", {}, false, false},
+        {"frequency", {}, false, false},
+        {"brightness", {}, true, true},
+        {"contrast", {}, true, true},
+        {"color_preset", presetNames(), true, true},
+    };
+    return list;
+}
+
+const Monitor::Setting *Monitor::find(const QString &key) {
+    for (const auto &s : settings())
+        if (s.key == key)
+            return &s;
+    return nullptr;
+}
+
+QString Monitor::validate(const QString &key, const QString &value) {
+    const Setting *s = find(key);
+    if (!s)
+        return tr("Unknown setting: %1").arg(key);
+    if (!s->writable)
+        return tr("%1 can be read but not changed yet").arg(key);
+    if (!s->choices.isEmpty()) {
+        if (!s->choices.contains(value))
+            return tr("%1 takes one of: %2").arg(key, s->choices.join(", "));
+        return {};
+    }
+    bool ok = false;
+    const int n = value.toInt(&ok);
+    if (!ok || n < 0 || n > 100)
+        return tr("%1 takes a number from 0 to 100").arg(key);
+    return {};
+}
+
+QVariantMap Monitor::parseMsigd(const QString &out) {
+    QVariantMap values;
+    static const QRegularExpression line(R"(^(\w+) : (.*)$)");
+    for (const QString &raw : out.split('\n')) {
+        const auto m = line.match(raw.trimmed());
+        if (m.hasMatch() && find(m.captured(1)) && m.captured(1) != "serial")
+            values.insert(m.captured(1), m.captured(2).trimmed());
+    }
+    return values;
+}
+
+QVariantMap Monitor::parseDdc(const QString &out) {
+    QVariantMap values;
+    // "VCP 10 C 70 100" for a continuous value, "VCP 14 SNC x05" for a list.
+    static const QRegularExpression cont(R"(^VCP ([0-9A-Fa-f]{2}) C (\d+) \d+)");
+    static const QRegularExpression snc(R"(^VCP ([0-9A-Fa-f]{2}) SNC x([0-9A-Fa-f]{2}))");
+    for (const QString &raw : out.split('\n')) {
+        const QString l = raw.trimmed();
+        auto m = cont.match(l);
+        if (m.hasMatch()) {
+            const QString code = m.captured(1).toUpper();
+            if (code == "10") values.insert("brightness", m.captured(2));
+            if (code == "12") values.insert("contrast", m.captured(2));
+            continue;
+        }
+        m = snc.match(l);
+        if (m.hasMatch() && m.captured(1) == "14") {
+            const int v = m.captured(2).toInt(nullptr, 16);
+            for (const auto &p : colorPresets())
+                if (p.second == v)
+                    values.insert("color_preset", p.first);
+        }
+    }
+    return values;
+}
+
+Monitor::Monitor(Runner *runner, QObject *parent, const QString &sysfsUsb, const QString &msigd,
+                 const QString &ddcutil)
+    : QObject(parent), m_runner(runner), m_sysfsUsb(sysfsUsb), m_msigd(msigd), m_ddcutil(ddcutil) {
+    m_reread.setSingleShot(true);
+    m_reread.setInterval(1500);
+    connect(&m_reread, &QTimer::timeout, this, [this] {
+        const QStringList keys = m_rereadKeys;
+        m_rereadKeys.clear();
+        readMsigd(keys);
+        emit busyChanged();
+    });
+}
+
+bool Monitor::usbPresent() const {
+    const QDir dir(m_sysfsUsb);
+    for (const QString &entry : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        auto read = [&](const char *name) {
+            QFile f(dir.filePath(entry + "/" + name));
+            return f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll()).trimmed() : QString();
+        };
+        if (read("idVendor") == UsbVendor && read("idProduct") == UsbProduct)
+            return true;
+    }
+    return false;
+}
+
+void Monitor::setState(const QString &state) {
+    if (state == m_state)
+        return;
+    m_state = state;
+    emit stateChanged();
+}
+
+QString Monitor::classify(const RunResult &result) const {
+    if (!result.started)
+        return "missing";
+    if (result.exitCode == 0)
+        return "online";
+    // msigd says "No usb device found" both when the monitor's USB cable is
+    // out and when the device is there but can't be opened.
+    if (result.err.contains("No usb device found") || result.out.contains("No usb device found"))
+        return usbPresent() ? "permission" : "unplugged";
+    return "error";
+}
+
+void Monitor::enqueue(Job job) {
+    m_queue.append(std::move(job));
+    emit busyChanged();
+    if (!m_running)
+        next();
+}
+
+void Monitor::next() {
+    if (m_queue.isEmpty()) {
+        m_running = false;
+        emit busyChanged();
+        if (!busy())
+            emit idle();
+        return;
+    }
+    m_running = true;
+    Job job = m_queue.takeFirst();
+    m_runner->run(job.program, job.args, [this, job](const RunResult &result) {
+        job.done(result);
+        next();
+    });
+}
+
+void Monitor::readMsigd(const QStringList &keys) {
+    enqueue({m_msigd, {"--query", "--filter", keys.join(',')}, [this](const RunResult &result) {
+                 const QString state = classify(result);
+                 setState(state);
+                 if (state == "online") {
+                     const QVariantMap read = parseMsigd(result.out);
+                     for (auto it = read.begin(); it != read.end(); ++it)
+                         m_values.insert(it.key(), it.value());
+                     emit valuesChanged();
+                 } else if (state == "error") {
+                     emit failed(result.err.trimmed().split('\n').value(0));
+                 }
+             }});
+}
+
+void Monitor::readDdc() {
+    enqueue({m_ddcutil, {"--model", DdcModel, "--terse", "getvcp", "10", "12", "14"}, [this](const RunResult &result) {
+                 const QVariantMap read = result.exitCode == 0 ? parseDdc(result.out) : QVariantMap();
+                 const bool available = !read.isEmpty();
+                 if (available != m_pictureAvailable) {
+                     m_pictureAvailable = available;
+                     emit stateChanged();
+                 }
+                 for (auto it = read.begin(); it != read.end(); ++it)
+                     m_values.insert(it.key(), it.value());
+                 if (available)
+                     emit valuesChanged();
+             }});
+}
+
+void Monitor::refresh() {
+    QStringList keys;
+    for (const auto &s : settings())
+        if (!s.ddc)
+            keys << s.key;
+    readMsigd(keys);
+    readDdc();
+}
+
+void Monitor::set(const QString &key, const QString &value) {
+    if (const QString why = validate(key, value); !why.isEmpty()) {
+        emit failed(why);
+        return;
+    }
+    apply(key, value, true);
+}
+
+void Monitor::apply(const QString &key, const QString &value, bool record) {
+    const QString before = this->value(key);
+    if (before == value)
+        return;
+    if (record) {
+        m_undo.append({key, before, value});
+        m_redo.clear();
+        emit historyChanged();
+    }
+    // Shown at once; put back if the monitor refuses.
+    m_values.insert(key, value);
+    emit valuesChanged();
+
+    auto refused = [this, key, before](const RunResult &result) {
+        m_values.insert(key, before);
+        emit valuesChanged();
+        const QString detail = result.err.trimmed().split('\n').value(0);
+        emit failed(detail.isEmpty() ? tr("The monitor didn't take the change to %1").arg(key) : detail);
+    };
+
+    if (find(key)->ddc) {
+        QString raw = value;
+        if (key == "color_preset")
+            for (const auto &p : colorPresets())
+                if (p.first == value)
+                    raw = "0x" + QString::number(p.second, 16);
+        enqueue({m_ddcutil, {"--model", DdcModel, "setvcp", ddcCodes().value(key), raw},
+                 [refused](const RunResult &result) {
+                     if (result.exitCode != 0)
+                         refused(result);
+                 }});
+        readDdc();
+        return;
+    }
+    enqueue({m_msigd, {"--" + key, value}, [this, key, refused](const RunResult &result) {
+                 if (result.exitCode != 0) {
+                     refused(result);
+                     return;
+                 }
+                 if (!m_rereadKeys.contains(key))
+                     m_rereadKeys << key;
+                 m_reread.start();
+             }});
+}
+
+void Monitor::undo() {
+    if (m_undo.isEmpty())
+        return;
+    const Change c = m_undo.takeLast();
+    m_redo.append(c);
+    emit historyChanged();
+    apply(c.key, c.from, false);
+}
+
+void Monitor::redo() {
+    if (m_redo.isEmpty())
+        return;
+    const Change c = m_redo.takeLast();
+    m_undo.append(c);
+    emit historyChanged();
+    apply(c.key, c.to, false);
+}

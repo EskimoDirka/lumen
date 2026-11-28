@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#FFD60A"/>
+  <!-- A wide, slightly curved monitor on a stand, with a glow in the panel. -->
+  <path d="M10 18 Q32 14 54 18 V40 Q32 37 10 40 Z" fill="none" stroke="#0e0e10" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="32" cy="28" r="5" fill="#0e0e10"/>
+  <path d="M32 40 V48 M22 50 H42" stroke="#0e0e10" stroke-width="4" stroke-linecap="round"/>
+</svg>

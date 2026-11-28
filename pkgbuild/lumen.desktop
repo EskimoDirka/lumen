@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=lumen
+GenericName=Monitor Settings
+Comment=OLED Care and picture settings for the MSI MPG 491CQP
+Exec=lumen open
+Icon=lumen
+Categories=Settings;HardwareSettings;Qt;
+Keywords=monitor;oled;msi;brightness;pixel shift;
+StartupWMClass=lumen

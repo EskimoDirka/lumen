@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/">
+        <file>Main.qml</file>
+        <file>Panel.qml</file>
+        <file>SettingRow.qml</file>
+        <file>SegmentedChoice.qml</file>
+        <file>ShortcutHelp.qml</file>
+        <file>Toast.qml</file>
+        <file>skill/SKILL.md</file>
+    </qresource>
+</RCC>

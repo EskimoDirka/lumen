@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "lumen.monitor",
+  "name": "Monitor",
+  "version": "1.0.0",
+  "author": "lumen",
+  "description": "Brightness and OLED Care of an MSI MPG 491CQP, from lumen",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Monitor",
+    "description": "Monitor brightness and OLED Care from lumen; click to open lumen",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

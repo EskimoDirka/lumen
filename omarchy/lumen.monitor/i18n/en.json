@@ -1,0 +1,7 @@
+{
+  "tooltip": "Brightness %1% · Pixel Shift %2 · %3 of 4 detections on",
+  "pixelShift_slow": "slow",
+  "pixelShift_normal": "normal",
+  "pixelShift_fast": "fast",
+  "pixelShift_unknown": "unknown"
+}
