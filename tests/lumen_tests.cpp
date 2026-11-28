@@ -33,12 +33,13 @@ boundary_detection : on
 protect_notice : auto
 game_mode : premium_color
 pro_mode : eco
+color_preset : normal
 input : dp
 kvm : auto
 serial : SHOULDNOTAPPEAR
 )";
 
-static const char *DdcStatus = "VCP 10 C 70 100\nVCP 12 C 65 100\nVCP 14 SNC x05\n";
+static const char *DdcStatus = "VCP 10 C 70 100\nVCP 12 C 65 100\n";
 
 // A monitor that answers like the real one and remembers writes.
 struct FakeMonitor {
@@ -91,14 +92,13 @@ private slots:
         const QVariantMap v = Monitor::parseDdc(DdcStatus);
         QCOMPARE(v.value("brightness").toString(), QString("70"));
         QCOMPARE(v.value("contrast").toString(), QString("65"));
-        QCOMPARE(v.value("color_preset").toString(), QString("6500k"));
     }
 
     void validates()
     {
         QVERIFY(Monitor::validate("pixel_shift", "fast").isEmpty());
         QVERIFY(!Monitor::validate("pixel_shift", "off").isEmpty());
-        QVERIFY(!Monitor::validate("game_mode", "fps").isEmpty());
+        QVERIFY(!Monitor::validate("game_mode", "cinema").isEmpty());
         QVERIFY(!Monitor::validate("nonsense", "1").isEmpty());
         QVERIFY(Monitor::validate("brightness", "0").isEmpty());
         QVERIFY(!Monitor::validate("brightness", "101").isEmpty());
@@ -235,17 +235,31 @@ private slots:
         runner.reply = std::ref(fake);
         Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy failed(&monitor, &Monitor::failed);
-        monitor.set("game_mode", "fps");
+        monitor.set("input", "hdmi1");
         monitor.set("pixel_shift", "off");
         QCOMPARE(failed.size(), 2);
         QVERIFY(runner.calls.isEmpty());
     }
 
-    void colourPresetIsReadOnly()
+    void colourTemperatureAndGameModeGoOverUsb()
     {
-        // Its DDC/CI writes don't round-trip on the 491CQP.
-        QVERIFY(!Monitor::validate("color_preset", "srgb").isEmpty());
-        QCOMPARE(Monitor::parseDdc(DdcStatus).value("color_preset").toString(), QString("6500k"));
+        FakeRunner runner;
+        FakeMonitor fake;
+        runner.reply = std::ref(fake);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
+        QSignalSpy idle(&monitor, &Monitor::idle);
+        monitor.refresh();
+        QVERIFY(idle.wait());
+        QCOMPARE(monitor.value("color_preset"), QString("normal"));
+
+        runner.calls.clear();
+        monitor.set("color_preset", "warm");
+        QVERIFY(idle.wait(5000));
+        QCOMPARE(runner.calls[0], (QStringList{"msigd", "--color_preset", "warm"}));
+        QVERIFY(!Monitor::validate("color_preset", "6500k").isEmpty());
+        QVERIFY(Monitor::validate("game_mode", "fps").isEmpty());
+        QVERIFY(!Monitor::validate("input", "hdmi1").isEmpty());
+        QVERIFY(!Monitor::validate("kvm", "type_c").isEmpty());
     }
 
     void undoAndRedo()

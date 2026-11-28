@@ -203,7 +203,7 @@ ApplicationWindow {
                 }
 
                 Label {
-                    visible: monitor.pictureAvailable
+                    visible: monitor.pictureAvailable || win.online
                     text: qsTr("Picture")
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
@@ -211,7 +211,7 @@ ApplicationWindow {
                     Layout.leftMargin: 20
                 }
                 Panel {
-                    visible: monitor.pictureAvailable
+                    visible: monitor.pictureAvailable || win.online
                     Layout.fillWidth: true
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
@@ -223,10 +223,10 @@ ApplicationWindow {
                         rowSpacing: 4
 
                         Repeater {
-                            model: [
+                            model: monitor.pictureAvailable ? [
                                 { key: "brightness", label: qsTr("Brightness") },
                                 { key: "contrast", label: qsTr("Contrast") }
-                            ]
+                            ] : []
                             delegate: Item {
                                 required property var modelData
                                 Layout.columnSpan: 3
@@ -262,6 +262,44 @@ ApplicationWindow {
                             }
                         }
 
+                        // Game mode and colour temperature go over USB, so they
+                        // show whenever msigd reaches the monitor.
+                        Label { visible: win.online; text: qsTr("Game mode"); font.pixelSize: 14; Layout.preferredWidth: 96 }
+                        ComboBox {
+                            visible: win.online
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            focusPolicy: Qt.NoFocus
+                            Material.roundedScale: theme.radius
+                            readonly property var keys: ["user", "fps", "racing", "rts", "rpg", "premium_color"]
+                            // The monitor's own mode names, kept as they are.
+                            model: ["User", "FPS", "Racing", "RTS", "RPG", "Premium Color"]
+                            currentIndex: keys.indexOf(win.v.game_mode)
+                            onActivated: (index) => monitor.set("game_mode", keys[index])
+                        }
+                        Label {
+                            visible: win.online
+                            Layout.columnSpan: 3
+                            Layout.fillWidth: true
+                            text: qsTr("Each game mode keeps its own brightness, so switching modes can change it.")
+                            color: "#9a9aa2"; font.pixelSize: 12; wrapMode: Text.WordWrap
+                        }
+
+                        Label {
+                            visible: win.online
+                            Layout.columnSpan: 3
+                            Layout.topMargin: 8
+                            text: qsTr("Colour temperature"); font.pixelSize: 14
+                        }
+                        SegmentedChoice {
+                            visible: win.online
+                            Layout.columnSpan: 3
+                            Layout.fillWidth: true
+                            readonly property var keys: ["cool", "normal", "warm", "custom"]
+                            options: [qsTr("Cool"), qsTr("Normal"), qsTr("Warm"), qsTr("Custom")]
+                            current: keys.indexOf(win.v.color_preset)
+                            onChosen: (index) => monitor.set("color_preset", keys[index])
+                        }
                     }
                 }
 
@@ -286,7 +324,6 @@ ApplicationWindow {
                         rowSpacing: 8
                         Repeater {
                             model: [
-                                [qsTr("Game mode"), win.pretty(win.v.game_mode)],
                                 [qsTr("Pro mode"), win.pretty(win.v.pro_mode)],
                                 [qsTr("Input"), String(win.v.input || "–").toUpperCase()],
                                 [qsTr("KVM"), win.pretty(win.v.kvm)],

@@ -12,8 +12,8 @@ An unofficial, open-source companion. Not made by or affiliated with MSI.
 
 - **OLED Care**: Pixel Shift (slow, normal, fast), Static Screen, Multi-Logo,
   Taskbar and Boundary Detection, and when the Panel Protect reminder appears.
-- **Picture**: brightness and contrast.
-- **Status**: game mode, pro mode, input, KVM and refresh rate, read-only.
+- **Picture**: brightness, contrast, game mode and colour temperature.
+- **Status**: pro mode, input, KVM and refresh rate, read-only.
 - **Bar widget**: brightness on the Omarchy bar, with the OLED Care state in
   the tooltip. Click it to open lumen.
 - **Command line** for scripts and agents: `lumen status --json`,
@@ -27,11 +27,12 @@ firmware doesn't reject bad commands, so guessing isn't safe.
 
 - **USB**, through [msigd](https://github.com/EskimoDirka/msigd), our fork
   with MPG 491CQP support (OLED Care codes, an allowlist of verified writes,
-  and an udev rule that works on Arch). It needs the monitor's **USB upstream
-  cable** connected to the PC.
+  and an udev rule that works on Arch), for OLED Care, game mode and colour
+  temperature. It needs the monitor's **USB upstream cable** connected to the
+  PC.
 - **DDC/CI** over the display cable, through `ddcutil`, for brightness
-  and contrast. It can read the colour preset too, but writes to it don't
-  stick reliably on this monitor, so lumen leaves it alone.
+  and contrast. (DDC/CI's colour preset doesn't round-trip on this monitor;
+  lumen sets colour temperature over USB instead.)
 
 ## Install
 
@@ -74,6 +75,8 @@ lumen set pixel_shift slow|normal|fast
 lumen set static_screen_detection|multi_logo_detection|taskbar_detection|boundary_detection on|off
 lumen set protect_notice auto|usage_24h
 lumen set brightness|contrast 0-100
+lumen set game_mode user|fps|racing|rts|rpg|premium_color
+lumen set color_preset cool|normal|warm|custom
 lumen skill install
 ```
 

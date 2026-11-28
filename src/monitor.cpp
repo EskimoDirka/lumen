@@ -6,25 +6,9 @@
 
 namespace {
 
-// DDC/CI colour presets (VCP 0x14) the monitor lists, by lumen's name.
-const QList<QPair<QString, int>> &colorPresets() {
-    static const QList<QPair<QString, int>> presets = {
-        {"srgb", 0x01}, {"5000k", 0x04}, {"6500k", 0x05}, {"7500k", 0x06},
-        {"8200k", 0x07}, {"9300k", 0x08}, {"11500k", 0x0a}, {"user", 0x0b},
-    };
-    return presets;
-}
-
-QStringList presetNames() {
-    QStringList names;
-    for (const auto &p : colorPresets())
-        names << p.first;
-    return names;
-}
-
 const QHash<QString, QString> &ddcCodes() {
     static const QHash<QString, QString> codes = {
-        {"brightness", "10"}, {"contrast", "12"}, {"color_preset", "14"},
+        {"brightness", "10"}, {"contrast", "12"},
     };
     return codes;
 }
@@ -41,17 +25,16 @@ const QList<Monitor::Setting> &Monitor::settings() {
         {"taskbar_detection", {"off", "on"}, true, false},
         {"boundary_detection", {"off", "on"}, true, false},
         {"protect_notice", {"auto", "usage_24h"}, true, false},
-        {"game_mode", {}, false, false},
+        {"game_mode", {"user", "fps", "racing", "rts", "rpg", "premium_color"}, true, false},
+        // The OSD's colour temperature, over USB. (DDC/CI's colour preset
+        // doesn't round-trip on the 491CQP, so lumen doesn't read or write it.)
+        {"color_preset", {"cool", "normal", "warm", "custom"}, true, false},
         {"pro_mode", {}, false, false},
         {"input", {}, false, false},
         {"kvm", {}, false, false},
         {"frequency", {}, false, false},
         {"brightness", {}, true, true},
         {"contrast", {}, true, true},
-        // Read-only: on the 491CQP, colour preset writes over DDC/CI don't
-        // round-trip (5000K reads back as 7500K, sRGB as 0x4d); only 6500K
-        // does. The OSD's colour temperature is likely msigd's color_preset.
-        {"color_preset", presetNames(), false, true},
     };
     return list;
 }
@@ -94,25 +77,16 @@ QVariantMap Monitor::parseMsigd(const QString &out) {
 
 QVariantMap Monitor::parseDdc(const QString &out) {
     QVariantMap values;
-    // "VCP 10 C 70 100" for a continuous value, "VCP 14 SNC x05" for a list.
+    // "VCP 10 C 70 100": feature, continuous, current value, maximum.
     static const QRegularExpression cont(R"(^VCP ([0-9A-Fa-f]{2}) C (\d+) \d+)");
-    static const QRegularExpression snc(R"(^VCP ([0-9A-Fa-f]{2}) SNC x([0-9A-Fa-f]{2}))");
     for (const QString &raw : out.split('\n')) {
         const QString l = raw.trimmed();
-        auto m = cont.match(l);
-        if (m.hasMatch()) {
-            const QString code = m.captured(1).toUpper();
-            if (code == "10") values.insert("brightness", m.captured(2));
-            if (code == "12") values.insert("contrast", m.captured(2));
+        const auto m = cont.match(l);
+        if (!m.hasMatch())
             continue;
-        }
-        m = snc.match(l);
-        if (m.hasMatch() && m.captured(1) == "14") {
-            const int v = m.captured(2).toInt(nullptr, 16);
-            for (const auto &p : colorPresets())
-                if (p.second == v)
-                    values.insert("color_preset", p.first);
-        }
+        const QString code = m.captured(1).toUpper();
+        if (code == "10") values.insert("brightness", m.captured(2));
+        if (code == "12") values.insert("contrast", m.captured(2));
     }
     return values;
 }
@@ -134,6 +108,9 @@ Monitor::Monitor(Runner *runner, QObject *parent, const QString &sysfsUsb, const
         const QStringList keys = m_rereadKeys;
         m_rereadKeys.clear();
         readMsigd(keys);
+        // A game mode brings its own brightness and contrast with it.
+        if (keys.contains("game_mode"))
+            readDdc();
         emit busyChanged();
     });
 }
@@ -256,7 +233,7 @@ void Monitor::readMsigd(const QStringList &keys) {
 }
 
 void Monitor::readDdc() {
-    enqueue({m_ddcutil, {"--model", DdcModel, "--terse", "getvcp", "10", "12", "14"}, [this](const RunResult &result) {
+    enqueue({m_ddcutil, {"--model", DdcModel, "--terse", "getvcp", "10", "12"}, [this](const RunResult &result) {
                  const QVariantMap read = result.exitCode == 0 ? parseDdc(result.out) : QVariantMap();
                  const bool available = !read.isEmpty();
                  if (available != m_pictureAvailable) {
@@ -308,12 +285,7 @@ void Monitor::apply(const QString &key, const QString &value, bool record) {
     };
 
     if (find(key)->ddc) {
-        QString raw = value;
-        if (key == "color_preset")
-            for (const auto &p : colorPresets())
-                if (p.first == value)
-                    raw = "0x" + QString::number(p.second, 16);
-        enqueue({m_ddcutil, {"--model", DdcModel, "setvcp", ddcCodes().value(key), raw},
+        enqueue({m_ddcutil, {"--model", DdcModel, "setvcp", ddcCodes().value(key), value},
                  [refused](const RunResult &result) {
                      if (result.exitCode != 0)
                          refused(result);
