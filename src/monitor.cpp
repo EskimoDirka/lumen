@@ -114,9 +114,17 @@ QVariantMap Monitor::parseDdc(const QString &out) {
     return values;
 }
 
+QString Monitor::defaultLockPath() {
+    QString dir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (dir.isEmpty())
+        dir = QDir::tempPath();
+    return dir + "/lumen-msigd.lock";
+}
+
 Monitor::Monitor(Runner *runner, QObject *parent, const QString &sysfsUsb, const QString &msigd,
-                 const QString &ddcutil)
-    : QObject(parent), m_runner(runner), m_sysfsUsb(sysfsUsb), m_msigd(msigd), m_ddcutil(ddcutil) {
+                 const QString &ddcutil, const QString &lockPath)
+    : QObject(parent), m_runner(runner), m_sysfsUsb(sysfsUsb), m_msigd(msigd), m_ddcutil(ddcutil),
+      m_lockPath(lockPath) {
     m_reread.setSingleShot(true);
     m_reread.setInterval(1500);
     connect(&m_reread, &QTimer::timeout, this, [this] {
@@ -148,7 +156,8 @@ void Monitor::setState(const QString &state) {
 }
 
 QString Monitor::classify(const RunResult &result) const {
-    if (!result.started)
+    // flock reports a missing msigd as "flock: failed to execute msigd".
+    if (!result.started || result.err.contains("failed to execute"))
         return "missing";
     if (result.exitCode == 0)
         return "online";
@@ -175,26 +184,51 @@ void Monitor::next() {
         return;
     }
     m_running = true;
-    Job job = m_queue.takeFirst();
-    m_runner->run(job.program, job.args, [this, job](const RunResult &result) {
-        job.done(result);
-        next();
+    const Job job = m_queue.takeFirst();
+    auto start = [this, job] {
+        m_runner->run(job.program, job.args, [this, job](const RunResult &result) {
+            job.done(result);
+            next();
+        });
+    };
+    if (job.delayMs > 0)
+        QTimer::singleShot(job.delayMs, this, start);
+    else
+        start();
+}
+
+Monitor::Job Monitor::msigdJob(const QStringList &args, std::function<void(const RunResult &)> done) const {
+    if (m_lockPath.isEmpty())
+        return {m_msigd, args, std::move(done)};
+    // Wait up to 10 s for another lumen (the bar widget, the window) to finish.
+    return {"flock", QStringList{"-w", "10", m_lockPath, m_msigd} + args, std::move(done)};
+}
+
+Monitor::Job Monitor::readJob(const QStringList &keys, bool retry) {
+    return msigdJob({"--query", "--filter", keys.join(',')}, [this, keys, retry](const RunResult &result) {
+        const QString state = classify(result);
+        // One more go after a moment, ahead of anything else queued:
+        // something outside lumen (msigd run by hand) may have had the monitor.
+        if (state == "error" && retry) {
+            Job again = readJob(keys, false);
+            again.delayMs = 800;
+            m_queue.prepend(again);
+            return;
+        }
+        setState(state);
+        if (state == "online") {
+            const QVariantMap read = parseMsigd(result.out);
+            for (auto it = read.begin(); it != read.end(); ++it)
+                m_values.insert(it.key(), it.value());
+            emit valuesChanged();
+        } else if (state == "error") {
+            emit failed(result.err.trimmed().split('\n').value(0));
+        }
     });
 }
 
 void Monitor::readMsigd(const QStringList &keys) {
-    enqueue({m_msigd, {"--query", "--filter", keys.join(',')}, [this](const RunResult &result) {
-                 const QString state = classify(result);
-                 setState(state);
-                 if (state == "online") {
-                     const QVariantMap read = parseMsigd(result.out);
-                     for (auto it = read.begin(); it != read.end(); ++it)
-                         m_values.insert(it.key(), it.value());
-                     emit valuesChanged();
-                 } else if (state == "error") {
-                     emit failed(result.err.trimmed().split('\n').value(0));
-                 }
-             }});
+    enqueue(readJob(keys, true));
 }
 
 void Monitor::readDdc() {
@@ -263,7 +297,7 @@ void Monitor::apply(const QString &key, const QString &value, bool record) {
         readDdc();
         return;
     }
-    enqueue({m_msigd, {"--" + key, value}, [this, key, refused](const RunResult &result) {
+    enqueue(msigdJob({"--" + key, value}, [this, key, refused](const RunResult &result) {
                  if (result.exitCode != 0) {
                      refused(result);
                      return;
@@ -271,7 +305,7 @@ void Monitor::apply(const QString &key, const QString &value, bool record) {
                  if (!m_rereadKeys.contains(key))
                      m_rereadKeys << key;
                  m_reread.start();
-             }});
+             }));
 }
 
 void Monitor::undo() {

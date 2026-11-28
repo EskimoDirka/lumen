@@ -39,7 +39,13 @@ public:
     static constexpr auto UsbProduct = "3fa4";
 
     explicit Monitor(Runner *runner, QObject *parent = nullptr, const QString &sysfsUsb = "/sys/bus/usb/devices",
-                     const QString &msigd = "msigd", const QString &ddcutil = "ddcutil");
+                     const QString &msigd = "msigd", const QString &ddcutil = "ddcutil",
+                     const QString &lockPath = defaultLockPath());
+
+    // msigd fails ("Error on device identification") when two copies talk to
+    // the monitor at once, as the window and the bar widget would. Every
+    // msigd run holds this lock through flock(1); empty runs msigd bare.
+    static QString defaultLockPath();
 
     // "loading", "online", "unplugged" (no USB control channel), "permission"
     // (the channel is there but the udev rule isn't), "missing" (no msigd),
@@ -80,6 +86,7 @@ private:
         QString program;
         QStringList args;
         std::function<void(const RunResult &)> done;
+        int delayMs = 0;   // a pause before this one runs
     };
     struct Change {
         QString key, from, to;
@@ -89,12 +96,14 @@ private:
     void next();
     void apply(const QString &key, const QString &value, bool record);
     void readMsigd(const QStringList &keys);
+    Job readJob(const QStringList &keys, bool retry);
+    Job msigdJob(const QStringList &args, std::function<void(const RunResult &)> done) const;
     void readDdc();
     void setState(const QString &state);
     QString classify(const RunResult &result) const;
 
     Runner *m_runner;
-    QString m_sysfsUsb, m_msigd, m_ddcutil;
+    QString m_sysfsUsb, m_msigd, m_ddcutil, m_lockPath;
     QString m_state = "loading";
     bool m_pictureAvailable = false;
     QVariantMap m_values;

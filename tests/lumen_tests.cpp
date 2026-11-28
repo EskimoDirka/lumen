@@ -110,7 +110,7 @@ private slots:
         FakeRunner runner;
         FakeMonitor fake;
         runner.reply = std::ref(fake);
-        Monitor monitor(&runner);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy idle(&monitor, &Monitor::idle);
         monitor.refresh();
         QVERIFY(idle.wait());
@@ -126,7 +126,7 @@ private slots:
     {
         QTemporaryDir sysfs;
         FakeRunner runner;
-        Monitor monitor(&runner, nullptr, sysfs.path());
+        Monitor monitor(&runner, nullptr, sysfs.path(), "msigd", "ddcutil", "");
         QSignalSpy idle(&monitor, &Monitor::idle);
 
         runner.reply = [](const QString &, const QStringList &) { RunResult r; r.started = false; r.exitCode = -1; return r; };
@@ -156,7 +156,7 @@ private slots:
         FakeRunner runner;
         FakeMonitor fake;
         runner.reply = std::ref(fake);
-        Monitor monitor(&runner);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy idle(&monitor, &Monitor::idle);
         monitor.refresh();
         QVERIFY(idle.wait());
@@ -176,7 +176,7 @@ private slots:
         FakeRunner runner;
         FakeMonitor fake;
         runner.reply = std::ref(fake);
-        Monitor monitor(&runner);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy idle(&monitor, &Monitor::idle);
         monitor.refresh();
         QVERIFY(idle.wait());
@@ -194,7 +194,7 @@ private slots:
         FakeRunner runner;
         FakeMonitor fake;
         runner.reply = std::ref(fake);
-        Monitor monitor(&runner);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy failed(&monitor, &Monitor::failed);
         monitor.set("game_mode", "fps");
         monitor.set("pixel_shift", "off");
@@ -207,7 +207,7 @@ private slots:
         FakeRunner runner;
         FakeMonitor fake;
         runner.reply = std::ref(fake);
-        Monitor monitor(&runner);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy idle(&monitor, &Monitor::idle);
         monitor.refresh();
         QVERIFY(idle.wait());
@@ -223,7 +223,7 @@ private slots:
         FakeRunner runner;
         FakeMonitor fake;
         runner.reply = std::ref(fake);
-        Monitor monitor(&runner);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
         QSignalSpy idle(&monitor, &Monitor::idle);
         monitor.refresh();
         QVERIFY(idle.wait());
@@ -238,6 +238,51 @@ private slots:
         monitor.redo();
         QVERIFY(idle.wait(5000));
         QCOMPARE(fake.msigd["taskbar_detection"], QString("off"));
+    }
+
+    void msigdRunsUnderTheSharedLock()
+    {
+        FakeRunner runner;
+        FakeMonitor fake;
+        runner.reply = std::ref(fake);
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "/run/x/lumen-msigd.lock");
+        QSignalSpy idle(&monitor, &Monitor::idle);
+        monitor.refresh();
+        QVERIFY(idle.wait());
+        QCOMPARE(runner.calls[0].mid(0, 5), (QStringList{"flock", "-w", "10", "/run/x/lumen-msigd.lock", "msigd"}));
+        // ddcutil uses the display cable, so it doesn't need the lock.
+        QCOMPARE(runner.calls[1].value(0), QString("ddcutil"));
+
+        // flock reports a missing msigd itself.
+        runner.reply = [](const QString &, const QStringList &) {
+            RunResult r; r.exitCode = 1; r.err = "flock: failed to execute msigd: No such file or directory\n"; return r;
+        };
+        monitor.refresh();
+        QVERIFY(idle.wait());
+        QCOMPARE(monitor.state(), QString("missing"));
+    }
+
+    void aFailedReadIsTriedOnceMore()
+    {
+        FakeRunner runner;
+        FakeMonitor fake;
+        int failures = 1;
+        runner.reply = [&](const QString &program, const QStringList &args) {
+            if (program == "msigd" && failures-- > 0) {
+                RunResult r; r.exitCode = 2; r.err = "msigd: Error on device identification\n"; return r;
+            }
+            return fake(program, args);
+        };
+        Monitor monitor(&runner, nullptr, "/nonexistent", "msigd", "ddcutil", "");
+        QSignalSpy idle(&monitor, &Monitor::idle);
+        QSignalSpy failed(&monitor, &Monitor::failed);
+        monitor.refresh();
+        QVERIFY(idle.wait(5000));
+        QCOMPARE(monitor.state(), QString("online"));
+        QCOMPARE(failed.size(), 0);
+        // The retry ran before ddcutil, not after it.
+        QCOMPARE(runner.calls[1].value(0), QString("msigd"));
+        QCOMPARE(runner.calls[2].value(0), QString("ddcutil"));
     }
 
     void themeFallsBack()

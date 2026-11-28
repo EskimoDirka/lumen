@@ -5,9 +5,9 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The MSI MPG 491CQP on the bar: its brightness beside a monitor icon, and
+// The MSI MPG 491CQP on the bar: its brightness beside a sun icon, and
 // the OLED Care state in the tooltip. The widget asks `lumen status --json`
-// once a minute and after a click; hidden while lumen can't reach the
+// once a minute; hidden while lumen can't reach the
 // monitor, so it only takes room when there's something to show.
 BarWidget {
   id: root
@@ -88,7 +88,7 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "\u{f0379}"
+    text: "\u{f05a8}"
     slotSize: labelText !== ""
       ? Style.bar.iconCanvas + Style.space(4) + labelMetrics.advanceWidth
         + (Style.bar.statusSlot - Style.bar.iconSize) + Style.space(8)
@@ -99,9 +99,7 @@ BarWidget {
       .arg(root.brightness >= 0 ? Commons.I18n.formatNumber(root.brightness) : "–")
       .arg(strings.t("pixelShift_" + (root.pixelShift || "unknown")))
       .arg(Commons.I18n.formatNumber(root.detectionsOn))
-    onPressed: {
-      if (root.bar) root.bar.run("lumen open")
-      root.refresh()
-    }
+    // Only opens lumen: the window reads the monitor itself.
+    onPressed: if (root.bar) root.bar.run("lumen open")
   }
 }
