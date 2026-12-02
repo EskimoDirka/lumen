@@ -1,4 +1,4 @@
-pkgname=lumen
+pkgname=lumen-msi
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='OLED Care and picture settings for the MSI MPG 491CQP monitor (unofficial)'
@@ -7,6 +7,8 @@ url='https://github.com/EskimoDirka/lumen'
 license=('MIT')
 # msigd from the EskimoDirka fork (msigd-mpg491c-git) provides the USB side.
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'msigd' 'ddcutil' 'util-linux')
+# Was packaged as 'lumen', which collides with an unrelated AUR package.
+conflicts=('lumen')
 makedepends=('gcc' 'make')
 source=()
 sha256sums=()
