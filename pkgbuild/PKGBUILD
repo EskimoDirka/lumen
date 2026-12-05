@@ -1,6 +1,6 @@
 pkgname=lumen-msi
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='OLED Care and picture settings for the MSI MPG 491CQP monitor (unofficial)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/EskimoDirka/lumen'
