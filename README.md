@@ -82,6 +82,7 @@ lumen set game_mode user|fps|racing|rts|rpg|premium_color
 lumen set color_preset cool|normal|warm|custom
 lumen set input hdmi1|hdmi2|dp|usbc
 lumen set kvm auto|upstream
+lumen set auto_scan on|off
 lumen skill install
 ```
 

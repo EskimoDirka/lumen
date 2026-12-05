@@ -34,6 +34,9 @@ const QList<Monitor::Setting> &Monitor::settings() {
         // type_c hands the monitor's USB to the USB-C device for good, so
         // this PC would lose control; it wasn't tested and isn't offered.
         {"kvm", {"auto", "upstream"}, true, false},
+        // On, the monitor jumps to any other input with a signal once the
+        // current one goes dark, and wakes up to show it.
+        {"auto_scan", {"off", "on"}, true, false},
         {"frequency", {}, false, false},
         {"brightness", {}, true, true},
         {"contrast", {}, true, true},

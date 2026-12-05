@@ -20,7 +20,9 @@ on success and 1 with the error on stderr, and prints JSON with `--json`.
   `game_mode user|fps|racing|rts|rpg|premium_color` (each mode brings its own
   brightness), `color_preset cool|normal|warm|custom` (colour temperature).
 
-  `input hdmi1|hdmi2|dp|usbc`, `kvm auto|upstream`.
+  `input hdmi1|hdmi2|dp|usbc`, `kvm auto|upstream`, `auto_scan on|off`
+  (on: when the input goes dark the monitor moves to another input with a
+  signal, and wakes for it).
 
 With `kvm` on `auto`, switching `input` hands the monitor's USB (lumen's
 channel included) to the device on that input: lumen can't switch back, and

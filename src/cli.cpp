@@ -35,6 +35,7 @@ Settings lumen can change:
   color_preset               cool, normal, warm, custom (colour temperature)
   input                      hdmi1, hdmi2, dp, usbc
   kvm                        auto, upstream
+  auto_scan                  off, on
 
 With kvm on auto, switching input hands the monitor's USB to the device on
 that input, so lumen can't switch back. pro_mode and frequency are read-only.

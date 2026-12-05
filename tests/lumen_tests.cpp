@@ -36,6 +36,7 @@ pro_mode : eco
 color_preset : normal
 input : dp
 kvm : auto
+auto_scan : on
 serial : SHOULDNOTAPPEAR
 )";
 
@@ -262,6 +263,8 @@ private slots:
         QVERIFY(Monitor::validate("kvm", "upstream").isEmpty());
         // Handing the USB to the USB-C device would cut lumen off.
         QVERIFY(!Monitor::validate("kvm", "type_c").isEmpty());
+        QVERIFY(Monitor::validate("auto_scan", "off").isEmpty());
+        QVERIFY(!Monitor::validate("auto_scan", "auto").isEmpty());
     }
 
     void undoAndRedo()

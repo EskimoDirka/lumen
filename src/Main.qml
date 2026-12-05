@@ -371,6 +371,15 @@ ApplicationWindow {
                             current: keys.indexOf(win.v.kvm)
                             onChosen: (index) => monitor.set("kvm", keys[index])
                         }
+
+                        SettingRow {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            title: qsTr("Auto Scan")
+                            detail: qsTr("When the current input goes dark, switch to any other input with a picture. Off keeps the monitor on its input, so it sleeps when that device's screen does.")
+                            checked: win.v.auto_scan === "on"
+                            onToggled: (on) => monitor.set("auto_scan", on ? "on" : "off")
+                        }
                     }
                 }
 
